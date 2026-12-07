@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calorie Tracker — Gemini Connected</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">🔥</span>
+        <div>
+          <h1>Calorie Tracker</h1>
+          <p class="subtitle">Local tracker with Gemini MCP Connector</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="date-nav">
+          <button id="prev-day" class="btn btn-ghost" title="Previous day">←</button>
+          <input id="date-picker" type="date" aria-label="Selected date" />
+          <button id="next-day" class="btn btn-ghost" title="Next day">→</button>
+          <button id="today-btn" class="btn btn-secondary">Today</button>
+        </div>
+        <button id="toggle-connector" class="btn btn-accent">
+          ✦ Gemini Connector
+        </button>
+      </div>
+    </header>
+
+    <section id="connector-panel" class="card connector-panel hidden">
+      <div class="connector-header">
+        <div>
+          <h2>Gemini Connector</h2>
+          <p class="muted">
+            Connect Gemini (Antigravity / Gemini CLI) directly to view, log, update, and summarize your calories.
+          </p>
+        </div>
+        <button id="close-connector" class="btn btn-ghost">✕</button>
+      </div>
+
+      <div class="connector-grid">
+        <div class="connector-box">
+          <div class="badge badge-green">No API Key Needed</div>
+          <h3>1. MCP Connector (Recommended)</h3>
+          <p class="muted">
+            Add this to your Antigravity or Gemini CLI MCP config so Gemini can call tools directly on your local data:
+          </p>
+          <pre id="mcp-config-code" class="code-block"></pre>
+          <button id="copy-mcp-config" class="btn btn-secondary btn-sm">Copy MCP Config</button>
+
+          <h4 class="tools-heading">Available Gemini Tools</h4>
+          <ul id="mcp-tools-list" class="tools-list"></ul>
+        </div>
+
+        <div class="connector-box">
+          <div id="api-key-badge" class="badge badge-neutral">Optional</div>
+          <h3>2. In-App Gemini AI Estimator</h3>
+          <p class="muted">
+            Only needed if you want to type natural-language food descriptions inside this web page for automatic calorie estimation.
+          </p>
+          <p id="api-key-status" class="status-line"></p>
+          <div class="code-block small">
+            # Optional: set in calorie-tracker/.env<br />
+            GEMINI_API_KEY=your_google_ai_studio_key
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <main class="grid">
+      <!-- Summary Card -->
+      <section class="card summary-card">
+        <div class="card-header">
+          <h2>Daily Summary</h2>
+          <button id="edit-goals-btn" class="btn btn-ghost btn-sm">Edit Goals</button>
+        </div>
+
+        <div class="calorie-hero">
+          <div class="calorie-numbers">
+            <span id="total-calories" class="big-num">0</span>
+            <span class="goal-sep">/ <span id="goal-calories">2000</span> kcal</span>
+          </div>
+          <div id="remaining-calories" class="remaining">2000 kcal remaining</div>
+          <div class="progress-track">
+            <div id="calorie-progress" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="macros-grid">
+          <div class="macro-item">
+            <div class="macro-label">
+              <span>Protein</span>
+              <span id="protein-val">0 / 150g</span>
+            </div>
+            <div class="progress-track sm">
+              <div id="protein-bar" class="progress-fill protein" style="width: 0%"></div>
+            </div>
+          </div>
+          <div class="macro-item">
+            <div class="macro-label">
+              <span>Carbs</span>
+              <span id="carbs-val">0 / 200g</span>
+            </div>
+            <div class="progress-track sm">
+              <div id="carbs-bar" class="progress-fill carbs" style="width: 0%"></div>
+            </div>
+          </div>
+          <div class="macro-item">
+            <div class="macro-label">
+              <span>Fat</span>
+              <span id="fat-val">0 / 65g</span>
+            </div>
+            <div class="progress-track sm">
+              <div id="fat-bar" class="progress-fill fat" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="meal-breakdown" id="meal-breakdown"></div>
+      </section>
+
+      <!-- Log Food Card -->
+      <section class="card log-card">
+        <div class="card-header">
+          <h2 id="form-title">Log Food</h2>
+          <button id="cancel-edit-btn" class="btn btn-ghost btn-sm hidden">Cancel Edit</button>
+        </div>
+
+        <div id="ai-estimate-box" class="ai-box">
+          <div class="ai-row">
+            <input
+              id="ai-description"
+              type="text"
+              placeholder='Optional AI estimate (e.g. "2 boiled eggs and toast")'
+            />
+            <button id="ai-estimate-btn" type="button" class="btn btn-accent btn-sm">
+              ✦ Estimate
+            </button>
+          </div>
+          <p id="ai-hint" class="muted tiny"></p>
+        </div>
+
+        <form id="food-form" class="food-form">
+          <input type="hidden" id="editing-id" value="" />
+          <div class="form-row">
+            <label>
+              Food Name *
+              <input id="food-name" type="text" required placeholder="e.g. Grilled Chicken Salad" />
+            </label>
+            <label>
+              Calories (kcal) *
+              <input id="food-calories" type="number" min="0" step="0.1" required placeholder="450" />
+            </label>
+          </div>
+
+          <div class="form-row three">
+            <label>
+              Meal
+              <select id="food-meal">
+                <option value="breakfast">Breakfast</option>
+                <option value="lunch">Lunch</option>
+                <option value="dinner">Dinner</option>
+                <option value="snack">Snack</option>
+              </select>
+            </label>
+            <label>
+              Protein (g)
+              <input id="food-protein" type="number" min="0" step="0.1" placeholder="0" />
+            </label>
+            <label>
+              Carbs (g)
+              <input id="food-carbs" type="number" min="0" step="0.1" placeholder="0" />
+            </label>
+          </div>
+
+          <div class="form-row">
+            <label>
+              Fat (g)
+              <input id="food-fat" type="number" min="0" step="0.1" placeholder="0" />
+            </label>
+            <label>
+              Notes
+              <input id="food-notes" type="text" placeholder="Optional notes" />
+            </label>
+          </div>
+
+          <button id="submit-food-btn" type="submit" class="btn btn-primary">
+            Add Entry
+          </button>
+        </form>
+      </section>
+
+      <!-- Entries List -->
+      <section class="card entries-card">
+        <div class="card-header">
+          <h2>Food Log</h2>
+          <span id="entry-count" class="muted">0 entries</span>
+        </div>
+        <div id="entries-list" class="entries-list"></div>
+      </section>
+
+      <!-- 7-Day Trend -->
+      <section class="card trend-card">
+        <div class="card-header">
+          <h2>7-Day Summary</h2>
+          <span id="avg-calories" class="muted">Avg: 0 kcal/day</span>
+        </div>
+        <div id="trend-chart" class="trend-chart"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Goals Modal -->
+  <div id="goals-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="card-header">
+        <h2>Daily Goals</h2>
+        <button id="close-goals-btn" class="btn btn-ghost">✕</button>
+      </div>
+      <form id="goals-form" class="food-form">
+        <label>
+          Daily Calories (kcal)
+          <input id="goal-input-calories" type="number" min="100" required />
+        </label>
+        <div class="form-row three">
+          <label>
+            Protein (g)
+            <input id="goal-input-protein" type="number" min="0" required />
+          </label>
+          <label>
+            Carbs (g)
+            <input id="goal-input-carbs" type="number" min="0" required />
+          </label>
+          <label>
+            Fat (g)
+            <input id="goal-input-fat" type="number" min="0" required />
+          </label>
+        </div>
+        <button type="submit" class="btn btn-primary">Save Goals</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="./app.js"></script>
+</body>
+</html>

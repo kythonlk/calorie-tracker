@@ -1,0 +1,14 @@
+{
+  "name": "calorie-tracker",
+  "version": "1.0.0",
+  "description": "Simple local calorie tracker web app with a Gemini MCP connector",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "mcp": "node src/mcp.js",
+    "test": "node --test test/tracker.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
