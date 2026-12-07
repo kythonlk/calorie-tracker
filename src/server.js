@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createStore } from './store.js';
-import { TOOLS as MCP_TOOLS } from './mcp.js';
+import { createMcpHandler, TOOLS as MCP_TOOLS } from './mcp.js';
 
 const DEFAULT_PUBLIC_DIR = path.resolve(import.meta.dirname, '..', 'public');
 const MCP_SCRIPT_PATH = path.resolve(import.meta.dirname, 'mcp.js');
@@ -106,6 +106,8 @@ export function createServerHandler({
   publicDir = DEFAULT_PUBLIC_DIR,
   getApiKey = () => process.env.GEMINI_API_KEY || '',
 } = {}) {
+  const handleMcp = createMcpHandler(store);
+
   function serveStatic(reqPath, res) {
     const safePath = reqPath === '/' ? '/index.html' : reqPath;
     const resolved = path.resolve(publicDir, `.${safePath}`);
@@ -132,6 +134,18 @@ export function createServerHandler({
       const url = new URL(req.url || '/', 'http://127.0.0.1');
       const pathname = url.pathname;
       const method = (req.method || 'GET').toUpperCase();
+
+      if (method === 'POST' && pathname === '/mcp') {
+        const body = await readJsonBody(req);
+        const rpcResponse = handleMcp(body);
+        if (rpcResponse === null) {
+          res.writeHead(202);
+          res.end();
+          return;
+        }
+        sendJson(res, 200, rpcResponse);
+        return;
+      }
 
       if (method === 'GET' && pathname === '/api/health') {
         sendJson(res, 200, {

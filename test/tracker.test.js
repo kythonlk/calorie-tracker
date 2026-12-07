@@ -213,6 +213,14 @@ test('HTTP server routes work and report connector without API key', async () =>
     const html = await invokeHttp(handler, { url: '/' });
     assert.equal(html.statusCode, 200);
     assert.match(html.raw, /Calorie Tracker/);
+
+    const mcpInit = await invokeHttp(handler, {
+      method: 'POST',
+      url: '/mcp',
+      body: { jsonrpc: '2.0', id: 1, method: 'initialize' },
+    });
+    assert.equal(mcpInit.statusCode, 200);
+    assert.equal(mcpInit.json().result.serverInfo.name, 'calorie-tracker-gemini-connector');
   } finally {
     cleanup();
   }
